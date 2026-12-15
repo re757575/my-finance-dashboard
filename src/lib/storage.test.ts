@@ -569,6 +569,59 @@ describe("parseFinanceData", () => {
     }
   });
 
+  // PRD 第 9 節 #73o：V9（無槓桿 ETF 欄位）遷移為 V10，補上 0、0、2 倍，不臆測回填
+  it("V9 舊格式資料會自動遷移為目前版本，補上槓桿 ETF 欄位", () => {
+    const { twLeveragedValue, usLeveragedValue, usLeveragedMultiplier, ...v9 } =
+      {
+        ...createEmptySnapshot("2026-11-30"),
+        updatedAt: "2026-11-30T09:12:00Z",
+        twStockValue: 800000,
+        usStockValue: 5000,
+        exchangeRate: 32,
+        note: "買房",
+      };
+    void [twLeveragedValue, usLeveragedValue, usLeveragedMultiplier];
+    const result = parseFinanceData(
+      JSON.stringify({ schemaVersion: 9, snapshots: [v9] })
+    );
+
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      const snapshot = result.data.snapshots[0];
+      expect(result.data.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(snapshot.twLeveragedValue).toBe(0);
+      expect(snapshot.usLeveragedValue).toBe(0);
+      expect(snapshot.usLeveragedMultiplier).toBe(2);
+      // 既有欄位不受影響
+      expect(snapshot.twStockValue).toBe(800000);
+      expect(snapshot.usStockValue).toBe(5000);
+      expect(snapshot.note).toBe("買房");
+    }
+  });
+
+  it("V8 以前的資料一路遷移時也會補上槓桿 ETF 欄位", () => {
+    const { note, ...v8 } = {
+      ...createEmptySnapshot("2026-09-30"),
+      twLeveragedValue: undefined,
+      usLeveragedValue: undefined,
+      usLeveragedMultiplier: undefined,
+    };
+    void note;
+    const result = parseFinanceData(
+      JSON.stringify({ schemaVersion: 8, snapshots: [v8] })
+    );
+
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.data.snapshots[0]).toMatchObject({
+        note: "",
+        twLeveragedValue: 0,
+        usLeveragedValue: 0,
+        usLeveragedMultiplier: 2,
+      });
+    }
+  });
+
   it("目前版本的資料原樣保留快照備註，不經過遷移", () => {
     const raw = JSON.stringify({
       schemaVersion: CURRENT_SCHEMA_VERSION,

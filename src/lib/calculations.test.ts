@@ -14,6 +14,7 @@ import {
   calculateMonthlyPayment,
   calculateMonthlyPrincipalRepayment,
   calculatePledgeMaintenance,
+  calculateExposureRatioStatus,
   calculatePledgeMaintenanceStatus,
   calculateSavingsRate,
   calculateStressBreakpoints,
@@ -32,6 +33,8 @@ import {
   sumFinancialDebtPrincipal,
   sumRecurringInvestments,
   toSafeNumber,
+  capLeveragedValue,
+  normalizeLeveragedMultiplier,
 } from "@/lib/calculations";
 import {
   createEmptySnapshot,
@@ -2559,5 +2562,282 @@ describe("calculateStressScenario：自訂跌幅", () => {
       expect(result.after.netWorth).toBe(600000);
       expect(result.netWorthChange).toBe(0);
     }
+  });
+});
+
+describe("曝險比率（PRD 5.12 節）", () => {
+  const cash = (amount: number): CashSource => ({
+    id: `c-${amount}`,
+    name: "現金",
+    amount,
+    restricted: false,
+  });
+  const debt = (category: Debt["category"], principal: number) =>
+    baseDebt({ id: `${category}-${principal}`, category, principal });
+
+  // #73：質押＋信貸＋台股正 2
+  const combined = baseSnapshotInput({
+    cashSources: [cash(200000)],
+    twStockValue: 1500000,
+    twLeveragedValue: 500000,
+    debts: [debt("質押", 400000), debt("信貸", 300000)],
+  });
+
+  it("#73 質押＋信貸＋台股正 2：曝險 2,000,000 ÷ 可投資淨資產 1,000,000 = 200%，槓桿偏高", () => {
+    const result = calculateMetrics(combined);
+
+    expect(result.leveragedExtraExposure).toBe(500000);
+    expect(result.stockExposure).toBe(2000000);
+    expect(result.investableNetWorth).toBe(1000000);
+    expect(result.exposureRatio).toBe(200);
+    expect(result.exposureRatioStatus).toBe("elevated");
+  });
+
+  it("#73a 沒有槓桿：曝險比率 70%，未使用槓桿", () => {
+    const result = calculateMetrics(
+      baseSnapshotInput({ cashSources: [cash(300000)], twStockValue: 700000 })
+    );
+
+    expect(result.leveragedExtraExposure).toBe(0);
+    expect(result.exposureRatio).toBe(70);
+    expect(result.exposureRatioStatus).toBe("unleveraged");
+  });
+
+  it("#73b 100% 為未使用槓桿，略高於 100% 為適度槓桿", () => {
+    const exact = calculateMetrics(
+      baseSnapshotInput({ twStockValue: 1000000 })
+    );
+    const above = calculateMetrics(
+      baseSnapshotInput({ cashSources: [cash(-10)], twStockValue: 1000000 })
+    );
+
+    expect(exact.exposureRatio).toBe(100);
+    expect(exact.exposureRatioStatus).toBe("unleveraged");
+    expect(above.exposureRatio).toBeGreaterThan(100);
+    expect(above.exposureRatioStatus).toBe("moderate");
+  });
+
+  it("分級邊界：150% 為適度、200% 為偏高、略高於 200% 為高槓桿", () => {
+    expect(calculateExposureRatioStatus(150)).toBe("moderate");
+    expect(calculateExposureRatioStatus(150.01)).toBe("elevated");
+    expect(calculateExposureRatioStatus(200)).toBe("elevated");
+    expect(calculateExposureRatioStatus(200.01)).toBe("high");
+  });
+
+  it("#73c 美股 3 倍、USD 計價：曝險 540,000 ÷ 400,000 = 135%", () => {
+    const result = calculateMetrics(
+      baseSnapshotInput({
+        cashSources: [cash(100000)],
+        usStockValue: 10000,
+        usLeveragedValue: 4000,
+        usLeveragedMultiplier: 3,
+        exchangeRate: 30,
+      })
+    );
+
+    expect(result.totalStockValue).toBe(300000);
+    expect(result.usLeveragedValueInTwd).toBe(120000);
+    expect(result.leveragedExtraExposure).toBe(240000);
+    expect(result.exposureRatio).toBe(135);
+    expect(result.exposureRatioStatus).toBe("moderate");
+  });
+
+  it("#73d 美股 TWD 計價：槓桿 ETF 金額不乘匯率", () => {
+    const result = calculateMetrics(
+      baseSnapshotInput({
+        cashSources: [cash(100000)],
+        usStockValue: 300000,
+        usStockCurrency: "TWD",
+        usLeveragedValue: 120000,
+        usLeveragedMultiplier: 3,
+        exchangeRate: 30,
+      })
+    );
+
+    expect(result.leveragedExtraExposure).toBe(240000);
+    expect(result.exposureRatio).toBe(135);
+  });
+
+  it("#73e 槓桿 ETF 超過所屬市值時，以市值為上限", () => {
+    const result = calculateMetrics(
+      baseSnapshotInput({ twStockValue: 300000, twLeveragedValue: 500000 })
+    );
+
+    expect(result.twLeveragedValue).toBe(300000);
+    expect(result.stockExposure).toBe(600000);
+    expect(result.exposureRatio).toBe(200);
+  });
+
+  it("#73f 可投資淨資產 ≤ 0 時無法計算", () => {
+    const result = calculateMetrics(
+      baseSnapshotInput({
+        twStockValue: 100000,
+        debts: [debt("信貸", 200000)],
+      })
+    );
+
+    expect(result.investableNetWorth).toBe(-100000);
+    expect(result.exposureRatio).toBeNull();
+    expect(result.exposureRatioStatus).toBeNull();
+  });
+
+  it("#73g 沒有股票時不計算", () => {
+    const result = calculateMetrics(
+      baseSnapshotInput({ cashSources: [cash(100000)] })
+    );
+
+    expect(result.exposureRatio).toBeNull();
+  });
+
+  it("#73h 不動產與房貸不影響曝險比率", () => {
+    const result = calculateMetrics({
+      ...combined,
+      realEstateValue: 5000000,
+      debts: [...combined.debts, debt("房貸", 3000000)],
+    });
+
+    expect(result.exposureRatio).toBe(200);
+  });
+
+  it("#73i 槓桿 ETF 只改變曝險比率，不改變資產與其他指標", () => {
+    const plain = baseSnapshotInput({
+      cashSources: [cash(300000)],
+      twStockValue: 700000,
+    });
+    const before = calculateMetrics(plain);
+    const after = calculateMetrics({ ...plain, twLeveragedValue: 300000 });
+
+    expect(after.totalAssets).toBe(before.totalAssets);
+    expect(after.netWorth).toBe(before.netWorth);
+    expect(after.twStockRatio).toBe(before.twStockRatio);
+    expect(after.cashRatio).toBe(before.cashRatio);
+    expect(after.emergencyFundMonths).toBe(before.emergencyFundMonths);
+    expect(before.exposureRatio).toBe(70);
+    expect(after.exposureRatio).toBe(100);
+  });
+
+  it("缺少槓桿 ETF 欄位或倍數不合法時，視為沒有槓桿 ETF、2 倍", () => {
+    expect(normalizeLeveragedMultiplier(3)).toBe(3);
+    for (const value of [2, undefined, 4, "3", Number.NaN]) {
+      expect(normalizeLeveragedMultiplier(value)).toBe(2);
+    }
+    expect(capLeveragedValue(-100, 500)).toBe(0);
+    expect(capLeveragedValue(Number.NaN, 500)).toBe(0);
+    expect(capLeveragedValue(200, 500)).toBe(200);
+
+    const result = calculateMetrics(
+      baseSnapshotInput({ twStockValue: 100000 })
+    );
+    expect(result.leveragedExtraExposure).toBe(0);
+    expect(result.usLeveragedMultiplier).toBe(2);
+  });
+});
+
+describe("壓力測試與臨界點：槓桿 ETF（PRD 5.9、5.9a 節）", () => {
+  const leveraged = baseSnapshotInput({
+    twStockValue: 1000000,
+    twLeveragedValue: 500000,
+  });
+
+  it("#73j 槓桿 ETF 部位依倍數下跌，最多跌到 0", () => {
+    const at20 = calculateStressScenario(leveraged, 20);
+    const at60 = calculateStressScenario(leveraged, 60);
+
+    expect(at20.after.totalStockValue).toBe(700000);
+    expect(at20.after.twLeveragedValue).toBe(300000);
+    expect(at60.after.totalStockValue).toBe(200000);
+    expect(at60.after.twLeveragedValue).toBe(0);
+  });
+
+  it("#73k 美股 3 倍：−10% 時股票 300,000 → 250,000", () => {
+    const result = calculateStressScenario(
+      baseSnapshotInput({
+        usStockValue: 300000,
+        usStockCurrency: "TWD",
+        usLeveragedValue: 100000,
+        usLeveragedMultiplier: 3,
+      }),
+      10
+    );
+
+    expect(result.after.totalStockValue).toBeCloseTo(250000, 6);
+  });
+
+  it("美股 USD 計價時，槓桿 ETF 以美金下跌、匯率不變", () => {
+    const result = calculateStressScenario(
+      baseSnapshotInput({
+        usStockValue: 10000,
+        usLeveragedValue: 5000,
+        usLeveragedMultiplier: 2,
+        exchangeRate: 30,
+      }),
+      10
+    );
+
+    // 一般部位 5,000 → 4,500、槓桿 5,000 → 4,000 USD，合計 8,500 × 30
+    expect(result.after.totalStockValue).toBeCloseTo(255000, 6);
+  });
+
+  it("#73l 淨資產歸零的臨界跌幅因槓桿 ETF 提前到 33.3%", () => {
+    const withDebt = {
+      ...leveraged,
+      debts: [baseDebt({ category: "信貸", principal: 500000 })],
+    };
+    const zero = calculateStressBreakpoints(withDebt).find(
+      (item) => item.key === "net-worth-zero"
+    );
+    const plain = calculateStressBreakpoints({
+      ...withDebt,
+      twLeveragedValue: 0,
+    }).find((item) => item.key === "net-worth-zero");
+
+    expect(zero?.status).toBe("drop");
+    expect(zero?.dropPercent).toBeCloseTo(100 / 3, 6);
+    expect(plain?.dropPercent).toBe(50);
+    // 代回情境公式，淨資產剛好歸零
+    const scenario = calculateStressScenario(withDebt, zero!.dropPercent!);
+    expect(scenario.after.netWorth).toBeCloseTo(0, 4);
+  });
+
+  it("#73m 越過槓桿 ETF 歸零點後只剩一般部位下跌：臨界跌幅 60%", () => {
+    const zero = calculateStressBreakpoints({
+      ...leveraged,
+      debts: [baseDebt({ category: "信貸", principal: 200000 })],
+    }).find((item) => item.key === "net-worth-zero");
+
+    expect(zero?.status).toBe("drop");
+    expect(zero?.dropPercent).toBeCloseTo(60, 6);
+  });
+
+  it("全部都是槓桿 ETF：股票在 1 ÷ 倍數 時就跌到 0", () => {
+    const allLeveraged = baseSnapshotInput({
+      usStockValue: 300000,
+      usStockCurrency: "TWD",
+      usLeveragedValue: 300000,
+      usLeveragedMultiplier: 3,
+    });
+    // 沒有現金與負債：淨資產等於股票市值，股票跌光那一刻才歸零
+    const zero = calculateStressBreakpoints(allLeveraged).find(
+      (item) => item.key === "net-worth-zero"
+    );
+
+    expect(zero?.dropPercent).toBeCloseTo(100 / 3, 6);
+    expect(
+      calculateStressScenario(allLeveraged, 50).after.totalStockValue
+    ).toBe(0);
+  });
+
+  it("負債比臨界點同樣考慮槓桿 ETF，代回後負債比剛好落在門檻", () => {
+    const snapshot = {
+      ...leveraged,
+      debts: [baseDebt({ category: "信貸", principal: 300000 })],
+    };
+    const elevated = calculateStressBreakpoints(snapshot).find(
+      (item) => item.key === "debt-ratio-elevated"
+    );
+
+    expect(elevated?.status).toBe("drop");
+    const scenario = calculateStressScenario(snapshot, elevated!.dropPercent!);
+    expect(scenario.after.debtRatio).toBeCloseTo(40, 6);
   });
 });

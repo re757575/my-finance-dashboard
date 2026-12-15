@@ -716,6 +716,98 @@ describe("SnapshotComparison：質押", () => {
 });
 
 // PRD 4.2「快照比較與歷史快照預設收合」、第 9 節 #66a～#66f
+// PRD 4.2「快照比較」、5.10 節、第 9 節 #73r～#73t
+describe("SnapshotComparison：槓桿 ETF 與曝險比率", () => {
+  const base = snap("2026-11-30", {
+    cashSources: [cash("c1", "銀行", 300000)],
+    twStockValue: 700000,
+  });
+  const target = snap("2026-12-15", {
+    twStockValue: 1000000,
+    twLeveragedValue: 500000,
+    usStockValue: 200000,
+    usStockCurrency: "TWD",
+    usLeveragedValue: 100000,
+    usLeveragedMultiplier: 3,
+    debts: [debt("d1", "信貸", 200000)],
+  });
+  const assetRowIds = () =>
+    within(row("cash").closest("tbody") as HTMLElement)
+      .getAllByTestId(/^comparison-row-/)
+      .map((el) => el.dataset.testid);
+
+  it("#73r 「其中槓桿 ETF 市值」緊接在所屬市場下方並縮排，曝險比率在最後", () => {
+    render(<SnapshotComparison snapshots={[base, target]} />);
+
+    expect(assetRowIds()).toEqual([
+      "comparison-row-cash",
+      "comparison-row-tw-stock",
+      "comparison-row-tw-leveraged",
+      "comparison-row-us-stock",
+      "comparison-row-us-leveraged",
+      "comparison-row-exposure-ratio",
+    ]);
+    expect(row("tw-leveraged")).toHaveTextContent(
+      "其中槓桿 ETF 市值$0$500,000▲ $500,000"
+    );
+    expect(row("us-leveraged")).toHaveTextContent(
+      "其中槓桿 ETF 市值（台幣）$0$100,000▲ $100,000"
+    );
+    expect(within(row("tw-leveraged")).getByRole("rowheader")).toHaveClass(
+      "pl-4"
+    );
+    expect(within(row("tw-stock")).getByRole("rowheader")).not.toHaveClass(
+      "pl-4"
+    );
+    expect(row("exposure-ratio")).toHaveTextContent(
+      "曝險比率70.0%190.0%▲ 120.0 個百分點"
+    );
+    expect(row("exposure-ratio")).not.toHaveTextContent("(+");
+  });
+
+  it("#73s 基準日沒有股票：曝險比率的基準日與增減顯示「—」，不標示「新增」", () => {
+    render(
+      <SnapshotComparison
+        snapshots={[
+          snap("2026-11-01", { cashSources: [cash("c1", "銀行", 300000)] }),
+          base,
+        ]}
+      />
+    );
+
+    const ratio = row("exposure-ratio");
+    expect(ratio).toHaveTextContent("曝險比率—70.0%—");
+    expect(ratio).not.toHaveTextContent("新增");
+    expect(ratio).not.toHaveTextContent("個百分點");
+  });
+
+  it("#73t 沒有槓桿 ETF 時不列「其中」兩列；兩筆皆沒有股票時不列曝險比率", () => {
+    const { unmount } = render(
+      <SnapshotComparison snapshots={[base, { ...base, date: "2026-12-15" }]} />
+    );
+    expect(
+      screen.queryByTestId("comparison-row-tw-leveraged")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("comparison-row-us-leveraged")
+    ).not.toBeInTheDocument();
+    expect(row("exposure-ratio")).toHaveTextContent("持平");
+    unmount();
+
+    render(
+      <SnapshotComparison
+        snapshots={[
+          snap("2026-11-30", { cashSources: [cash("c1", "銀行", 100000)] }),
+          snap("2026-12-15", { cashSources: [cash("c1", "銀行", 120000)] }),
+        ]}
+      />
+    );
+    expect(
+      screen.queryByTestId("comparison-row-exposure-ratio")
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("SnapshotComparison：預設收合", () => {
   beforeEach(() => {
     vi.mocked(compareSnapshots).mockClear();

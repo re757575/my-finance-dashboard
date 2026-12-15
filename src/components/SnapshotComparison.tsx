@@ -33,10 +33,13 @@ function ComparisonTableRow({
   row,
   kind = "amount",
   nullMeans = "missing-item",
+  indent = false,
 }: {
   row: ComparisonRow;
   kind?: "amount" | "ratio";
   nullMeans?: "missing-item" | "unavailable";
+  /** 「其中」的子項目（如槓桿 ETF 市值）：名稱縮排，表示已含在上一列裡。 */
+  indent?: boolean;
 }) {
   const isRatio = kind === "ratio";
   const showItemBadges = nullMeans === "missing-item";
@@ -56,7 +59,7 @@ function ComparisonTableRow({
     >
       <th
         scope="row"
-        className="w-full text-left font-normal sm:w-auto sm:py-1.5 sm:pr-2"
+        className={`w-full text-left font-normal sm:w-auto sm:py-1.5 sm:pr-2 ${indent ? "pl-4 text-slate-500 dark:text-neutral-400" : ""}`}
       >
         {row.label}
         {showItemBadges && row.base === null && (
@@ -257,9 +260,40 @@ export function SnapshotComparison({ snapshots }: SnapshotComparisonProps) {
                 ]}
               </ComparisonGroup>
               <ComparisonGroup title="資產">
-                {comparison.assets.map((row) => (
-                  <ComparisonTableRow key={row.key} row={row} />
-                ))}
+                {[
+                  // 槓桿 ETF 是台股／美股市值「其中」的一部分，緊接在所屬市場下方、縮排顯示，不另外加總
+                  ...comparison.assets.flatMap((row) => {
+                    const leveraged =
+                      row.key === "tw-stock"
+                        ? comparison.twLeveraged
+                        : row.key === "us-stock"
+                          ? comparison.usLeveraged
+                          : null;
+                    return [
+                      <ComparisonTableRow key={row.key} row={row} />,
+                      ...(leveraged
+                        ? [
+                            <ComparisonTableRow
+                              key={leveraged.key}
+                              row={leveraged}
+                              indent
+                            />,
+                          ]
+                        : []),
+                    ];
+                  }),
+                  // 曝險比率算不出來時是「無法計算」而不是 0%，比照質押整戶維持率顯示「—」
+                  ...(comparison.exposureRatio
+                    ? [
+                        <ComparisonTableRow
+                          key={comparison.exposureRatio.key}
+                          row={comparison.exposureRatio}
+                          kind="ratio"
+                          nullMeans="unavailable"
+                        />,
+                      ]
+                    : []),
+                ]}
               </ComparisonGroup>
               <ComparisonGroup
                 title="現金來源"

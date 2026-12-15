@@ -39,12 +39,17 @@ function visibleChartTitles() {
 }
 
 const ASSET_CHARTS = ["淨資產趨勢", "現金趨勢", "股票趨勢"];
-const LIABILITY_CHARTS = ["負債比趨勢", "資產負債對比", "每月應還款趨勢"];
+const LIABILITY_CHARTS = [
+  "負債比趨勢",
+  "資產負債對比",
+  "每月應還款趨勢",
+  "曝險比率趨勢",
+];
 const ALLOCATION_CHARTS = ["資產配置趨勢", "儲蓄率趨勢"];
 
 describe("TrendSection", () => {
   // PRD 第 9 節 #58g
-  it("尚無快照時，三個分頁共八張卡片皆顯示空狀態提示，且不顯示範圍下拉選單", () => {
+  it("尚無快照時，三個分頁共九張卡片皆顯示空狀態提示，且不顯示範圍下拉選單", () => {
     render(
       <TrendSection
         visibleSnapshots={[]}
@@ -64,7 +69,7 @@ describe("TrendSection", () => {
 
     selectTab("負債");
     expect(visibleChartTitles()).toEqual(LIABILITY_CHARTS);
-    expect(screen.getAllByText("持續使用滿 2 天即可查看趨勢")).toHaveLength(3);
+    expect(screen.getAllByText("持續使用滿 2 天即可查看趨勢")).toHaveLength(4);
 
     selectTab("配置與儲蓄");
     expect(visibleChartTitles()).toEqual(ALLOCATION_CHARTS);
@@ -121,7 +126,7 @@ describe("TrendSection", () => {
       expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
     });
 
-    it("切換到「負債」分頁後依序顯示負債比、資產負債對比、每月應還款", () => {
+    it("切換到「負債」分頁後依序顯示負債比、資產負債對比、每月應還款、曝險比率", () => {
       renderSection();
 
       selectTab("負債");
@@ -774,6 +779,112 @@ describe("TrendSection", () => {
   });
 
   // PRD 4.2「快照備註」第 5、9 點、第 9 節 #72e、#72f
+  // PRD 4.2「曝險比率趨勢圖」、第 9 節 #58k、#58l
+  describe("曝險比率趨勢", () => {
+    const cash = (amount: number) => [
+      { id: "c", name: "銀行", amount, restricted: false },
+    ];
+    const credit = (principal: number) => [
+      {
+        id: "d",
+        name: "信貸",
+        category: "信貸" as const,
+        principal,
+        annualRate: 0,
+        remainingMonths: 12,
+        repaymentMethod: "amortizing" as const,
+        collateralValue: 0,
+      },
+    ];
+
+    function renderLiabilities(visibleSnapshots: Snapshot[]) {
+      render(
+        <TrendSection
+          visibleSnapshots={visibleSnapshots}
+          snapshotCount={visibleSnapshots.length}
+          trendRange="all"
+          onRangeChange={vi.fn()}
+          targetNetWorth={0}
+        />
+      );
+      selectTab("負債");
+      return cardFor("曝險比率趨勢");
+    }
+
+    const tooltipText = (card: HTMLElement, index: number) => {
+      fireEvent.click(within(card).getByTestId(`chart-node-${index}`));
+      return within(card).getByTestId("chart-tooltip").textContent;
+    };
+
+    it("#58k 依每筆快照自己的欄位畫出 70% → 100% → 150%，不顯示增減比對", () => {
+      const card = renderLiabilities([
+        baseSnapshot({
+          date: "2026-01-01",
+          cashSources: cash(300000),
+          twStockValue: 700000,
+        }),
+        baseSnapshot({
+          date: "2026-02-01",
+          cashSources: cash(300000),
+          twStockValue: 1000000,
+          debts: credit(300000),
+        }),
+        baseSnapshot({
+          date: "2026-03-01",
+          twStockValue: 1000000,
+          twLeveragedValue: 500000,
+        }),
+      ]);
+
+      expect(within(card).getAllByTestId(/^chart-node-/)).toHaveLength(3);
+      expect(tooltipText(card, 0)).toContain("70.0%");
+      expect(tooltipText(card, 1)).toContain("100.0%");
+      expect(tooltipText(card, 2)).toContain("150.0%");
+      expect(card).not.toHaveTextContent("▲");
+      expect(card).not.toHaveTextContent("▼");
+    });
+
+    it("#58l 無法計算的快照不納入，不畫成 0%；只剩一筆時顯示空狀態", () => {
+      const card = renderLiabilities([
+        // 沒有股票
+        baseSnapshot({ date: "2026-01-01", cashSources: cash(300000) }),
+        // 可投資淨資產 ≤ 0
+        baseSnapshot({
+          date: "2026-02-01",
+          twStockValue: 100000,
+          debts: credit(200000),
+        }),
+        baseSnapshot({
+          date: "2026-03-01",
+          cashSources: cash(300000),
+          twStockValue: 700000,
+        }),
+      ]);
+
+      expect(card).toHaveTextContent("持續使用滿 2 天即可查看趨勢");
+      expect(card).not.toHaveTextContent("0.0%");
+    });
+
+    it("略過無法計算的快照後，其餘節點照常畫出", () => {
+      const card = renderLiabilities([
+        baseSnapshot({
+          date: "2026-01-01",
+          cashSources: cash(300000),
+          twStockValue: 700000,
+        }),
+        baseSnapshot({ date: "2026-02-01", cashSources: cash(300000) }),
+        baseSnapshot({
+          date: "2026-03-01",
+          twStockValue: 1000000,
+          twLeveragedValue: 500000,
+        }),
+      ]);
+
+      expect(within(card).getAllByTestId(/^chart-node-/)).toHaveLength(2);
+      expect(tooltipText(card, 1)).toContain("150.0%");
+    });
+  });
+
   describe("快照備註", () => {
     function renderWithNotes() {
       const snapshots = [
@@ -824,7 +935,7 @@ describe("TrendSection", () => {
       return within(card).queryByTestId("chart-tooltip-note")?.textContent;
     }
 
-    it("八張趨勢圖都只在有備註的節點畫標記，Tooltip 顯示正規化後的備註", () => {
+    it("九張趨勢圖都只在有備註的節點畫標記，Tooltip 顯示正規化後的備註", () => {
       renderWithNotes();
 
       const groups: [TrendTabName, string[]][] = [

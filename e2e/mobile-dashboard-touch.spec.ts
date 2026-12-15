@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // PRD 第 7 節「手機看板兩欄並排」「桌面看板格線」「觸控目標」「操作圖示」「負債清單卡片版面」、
-// 第 9 節 #67a～#67i、#68d～#68f
+// 第 9 節 #67a～#67i、#68d～#68f、#68e1
 
 test.beforeEach(async ({ page }) => {
   // 只在測試開始前清空一次；不可用 addInitScript，否則測試中的 page.reload() 也會被清空
@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-/** 範例資料含不動產、房貸與質押負債，看板 11 張卡片全部出現。 */
+/** 範例資料含股票、不動產、房貸與質押負債，看板 12 張卡片全部出現。 */
 async function loadDemo(page: Page) {
   await page.getByRole("button", { name: "載入範例資料" }).click();
   await expect(page.getByLabel("來源名稱").first()).toBeVisible();
@@ -32,6 +32,7 @@ const STATUS = [
   "debt-service-ratio-value",
   "emergency-fund-value",
   "savings-rate-value",
+  "exposure-ratio-value",
   "pledge-maintenance-value",
 ];
 
@@ -73,7 +74,7 @@ async function expectContentInsideCard(cardLocator: Locator) {
 }
 
 // #67a
-test("390px：看板卡片兩欄並排，淨資產、負債比與落單的最後一張各佔一列", async ({
+test("390px：看板卡片兩欄並排，淨資產、負債比各佔一列，其餘八張剛好成對", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -87,9 +88,9 @@ test("390px：看板卡片兩欄並排，淨資產、負債比與落單的最後
 
   const status = await boxes(page, STATUS);
   const [debtRatio, ...rest] = status;
-  const pledge = rest.pop()!;
   expect(debtRatio.width).toBe(netWorth.width);
-  // 其餘六張依序兩兩並排
+  // 其餘八張依序兩兩並排，最後一對為「曝險比率｜質押整戶維持率」，沒有落單
+  expect(rest).toHaveLength(8);
   for (let i = 0; i < rest.length; i += 2) {
     const [left, right] = [rest[i], rest[i + 1]];
     expect(right.y, `${left.testId}｜${right.testId}`).toBe(left.y);
@@ -98,9 +99,6 @@ test("390px：看板卡片兩欄並排，淨資產、負債比與落單的最後
     expect(left.width).toBeLessThan(netWorth.width / 2);
   }
   expect(rest[2].y).toBeGreaterThan(rest[0].y);
-  // 第八張（質押整戶維持率）落單，補滿整列
-  expect(pledge.width).toBe(netWorth.width);
-  expect(pledge.y).toBeGreaterThan(rest[4].y + rest[4].height);
 
   await expectNoHorizontalOverflow(page);
 });
@@ -195,7 +193,7 @@ const blankBelowContent = (cardLocator: Locator) =>
 
 // #68d
 for (const width of [1024, 1280]) {
-  test(`${width}px：八張狀態卡排滿三列，「負債比」不比同列的「現金比例」高出一截`, async ({
+  test(`${width}px：九張狀態卡，質押卡獨佔第四列，「負債比」不比同列的「現金比例」高出一截`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -208,7 +206,8 @@ for (const width of [1024, 1280]) {
       rest[1].x + rest[1].width,
       0
     );
-    // 其餘六張三張一列，剛好兩列
+    // 其後六張三張一列，剛好兩列；第九張「質押整戶維持率」獨佔第四列
+    const pledge = rest.pop()!;
     const rows = [rest.slice(0, 3), rest.slice(3)];
     for (const row of rows) {
       expect(row[1].y, row[1].testId).toBe(row[0].y);
@@ -218,8 +217,10 @@ for (const width of [1024, 1280]) {
     }
     expect(rows[0][0].y).toBeGreaterThan(debtRatio.y + debtRatio.height);
     expect(rows[1][0].y).toBeGreaterThan(rows[0][0].y + rows[0][0].height);
-    // 最後一列沒有空格
-    expect(rest[5].x + rest[5].width).toBeCloseTo(
+    // 質押卡跨三欄，最後一列沒有空格
+    expect(pledge.y).toBeGreaterThan(rows[1][0].y + rows[1][0].height);
+    expect(pledge.x).toBe(debtRatio.x);
+    expect(pledge.x + pledge.width).toBeCloseTo(
       cashRatio.x + cashRatio.width,
       0
     );
@@ -250,6 +251,28 @@ test("1280px 沒有質押負債：最後一張「儲蓄率」跨兩欄補滿", a
     cashRatio.x + cashRatio.width,
     0
   );
+});
+
+// #68e1
+test("1280px 持有股票、沒有質押負債：八張狀態卡排滿三列", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByText("+ 新增現金來源").click();
+  await page.getByLabel("金額", { exact: true }).fill("100000");
+  await page.getByLabel("台股市值").fill("300000");
+
+  await expect(page.getByTestId("pledge-maintenance-value")).toHaveCount(0);
+  const status = await boxes(page, STATUS.slice(0, 8));
+  const [debtRatio, cashRatio] = status;
+  const [emergency, savings, exposure] = status.slice(5);
+  // 最後一列三張並排，「曝險比率」不跨欄、右緣對齊第三欄
+  expect(savings.y).toBe(emergency.y);
+  expect(exposure.y).toBe(emergency.y);
+  expect(exposure.width).toBeCloseTo(emergency.width, 0);
+  expect(exposure.x + exposure.width).toBeCloseTo(
+    cashRatio.x + cashRatio.width,
+    0
+  );
+  expect(emergency.x).toBe(debtRatio.x);
 });
 
 // #68f
@@ -319,8 +342,8 @@ test.describe("觸控裝置", () => {
 
     // 範例資料：5 筆現金（各 3 顆）＋ 5 筆負債 ＋ 2 筆收入 ＋ 2 筆定期定額的刪除鈕
     await expect(rowIconButtons(page)).toHaveCount(24);
-    // 幣別 2 ＋ 5 筆負債的攤還方式 10 ＋ 壓力測試 4（含「自訂」）
-    await expect(segmentButtons(page)).toHaveCount(16);
+    // 幣別 2 ＋ 美股槓桿 ETF 倍數 2 ＋ 5 筆負債的攤還方式 10 ＋ 壓力測試 4（含「自訂」）
+    await expect(segmentButtons(page)).toHaveCount(18);
     await expect(addButtons(page)).toHaveCount(4);
 
     for (const group of [

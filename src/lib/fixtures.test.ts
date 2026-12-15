@@ -208,4 +208,17 @@ describe("fixtures/finance-data.json", () => {
     // 最新一筆沒有備註：載入範例資料後，今日表單的備註欄是空的
     expect(latest.note).toBe("");
   });
+
+  it("最新一筆快照同時有台股與美股（3 倍）槓桿 ETF，曝險比率可以計算", () => {
+    const latest = getLatestSnapshot(loadFixture())!;
+    const metrics = calculateMetrics(latest);
+
+    expect(latest.twLeveragedValue).toBeGreaterThan(0);
+    expect(latest.twLeveragedValue).toBeLessThanOrEqual(latest.twStockValue);
+    expect(latest.usLeveragedValue).toBeGreaterThan(0);
+    expect(latest.usLeveragedValue).toBeLessThanOrEqual(latest.usStockValue);
+    expect(latest.usLeveragedMultiplier).toBe(3);
+    expect(metrics.leveragedExtraExposure).toBeGreaterThan(0);
+    expect(metrics.exposureRatio).not.toBeNull();
+  });
 });

@@ -922,3 +922,108 @@ describe("compareSnapshots：質押", () => {
     expect(withCollateral.debts).toEqual(withoutCollateral.debts);
   });
 });
+
+// PRD 5.10 節「槓桿 ETF 市值」「曝險比率」、第 9 節 #73r～#73t
+describe("compareSnapshots：槓桿 ETF 與曝險比率", () => {
+  // 基準日：曝險 700,000 ÷ 可投資淨資產 1,000,000 = 70%
+  const base = snap("2026-11-30", {
+    cashSources: [cash("c1", "銀行", 300000)],
+    twStockValue: 700000,
+  });
+  // 對象日：股票 1,200,000 ＋ 台股槓桿 500,000 ＋ 美股槓桿 100,000 × 2 = 1,900,000 ÷ 1,000,000 = 190%
+  const target = snap("2026-12-15", {
+    twStockValue: 1000000,
+    twLeveragedValue: 500000,
+    usStockValue: 200000,
+    usStockCurrency: "TWD",
+    usLeveragedValue: 100000,
+    usLeveragedMultiplier: 3,
+    debts: [debt("d1", "信貸", 200000)],
+  });
+
+  it("#73r 列出兩項槓桿 ETF 市值，曝險比率以百分點表示", () => {
+    const result = compareSnapshots(base, target);
+
+    expect(result.twLeveraged).toMatchObject({
+      key: "tw-leveraged",
+      label: "其中槓桿 ETF 市值",
+      base: 0,
+      target: 500000,
+      delta: 500000,
+      percent: null,
+    });
+    expect(result.usLeveraged).toMatchObject({
+      key: "us-leveraged",
+      label: "其中槓桿 ETF 市值（台幣）",
+      base: 0,
+      target: 100000,
+      delta: 100000,
+    });
+    expect(result.exposureRatio).toMatchObject({
+      key: "exposure-ratio",
+      label: "曝險比率",
+      base: 70,
+      target: 190,
+      percent: null,
+    });
+    expect(result.exposureRatio!.delta).toBeCloseTo(120, 10);
+  });
+
+  it("美股槓桿 ETF 以各自快照的匯率換算台幣，並以美股市值為上限", () => {
+    const result = compareSnapshots(
+      snap("2026-11-30", {
+        usStockValue: 1000,
+        usLeveragedValue: 500,
+        exchangeRate: 30,
+      }),
+      snap("2026-12-15", {
+        usStockValue: 1000,
+        usLeveragedValue: 2000,
+        exchangeRate: 32,
+      })
+    );
+
+    expect(result.usLeveraged).toMatchObject({ base: 15000, target: 32000 });
+  });
+
+  it("#73s 任一筆無法計算曝險比率時，該方為 null，增減為 0", () => {
+    const result = compareSnapshots(
+      snap("2026-11-01", { cashSources: [cash("c1", "銀行", 300000)] }),
+      base
+    );
+
+    expect(result.exposureRatio).toMatchObject({
+      base: null,
+      target: 70,
+      delta: 0,
+      percent: null,
+    });
+  });
+
+  it("#73t 兩筆槓桿 ETF 皆為 0 時不列；兩筆皆沒有股票時不列曝險比率", () => {
+    const plain = compareSnapshots(base, { ...base, date: "2026-12-15" });
+    expect(plain.twLeveraged).toBeNull();
+    expect(plain.usLeveraged).toBeNull();
+    expect(plain.exposureRatio).not.toBeNull();
+
+    const noStock = compareSnapshots(
+      snap("2026-11-30", { cashSources: [cash("c1", "銀行", 100000)] }),
+      snap("2026-12-15", { cashSources: [cash("c1", "銀行", 120000)] })
+    );
+    expect(noStock.exposureRatio).toBeNull();
+  });
+
+  it("槓桿 ETF 不屬於資產列：資產各列增減合計仍等於總資產的增減", () => {
+    const result = compareSnapshots(base, target);
+    const totalAssets = rowByKey(result.summary, "total-assets").delta;
+
+    expect(result.assets.map((row) => row.key)).toEqual([
+      "cash",
+      "tw-stock",
+      "us-stock",
+    ]);
+    expect(result.assets.reduce((sum, row) => sum + row.delta, 0)).toBeCloseTo(
+      totalAssets
+    );
+  });
+});

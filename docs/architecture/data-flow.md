@@ -6,7 +6,7 @@
 
 所有財務資料狀態的根源是 `src/hooks/useLocalSnapshots.ts`（介面主題另由 `useTheme` 管理，見 [dark-mode.md](dark-mode.md)），`App.tsx` 是唯一消費此 hook 的元件，其餘元件皆為受控的展示元件（透過 props 收發資料，不直接碰觸 storage）。
 
-- **Schema**（`src/types/schema.ts`）：`FinanceData = { schemaVersion, snapshots: Snapshot[] }`，每個 `Snapshot` 以 `date`（"YYYY-MM-DD"）為顆粒度，同日覆蓋、跨日新增（見 `upsertSnapshot`）。修改 schema 時務必同步遞增 `CURRENT_SCHEMA_VERSION`（現為 9）並在 `src/lib/storage.ts` 補上 `migrateVxToVy` 遷移函式，同時串進 `migrateFinanceData` 的完整遷移鏈（現有範例：`migrateV1ToV2` ... `migrateV8ToV9`）。
+- **Schema**（`src/types/schema.ts`）：`FinanceData = { schemaVersion, snapshots: Snapshot[] }`，每個 `Snapshot` 以 `date`（"YYYY-MM-DD"）為顆粒度，同日覆蓋、跨日新增（見 `upsertSnapshot`）。修改 schema 時務必同步遞增 `CURRENT_SCHEMA_VERSION`（現為 10）並在 `src/lib/storage.ts` 補上 `migrateVxToVy` 遷移函式，同時串進 `migrateFinanceData` 的完整遷移鏈（現有範例：`migrateV1ToV2` ... `migrateV9ToV10`；V1～V8 先由 `migrateToV9` 轉到 V9，再一律經過 `migrateV9ToV10`，下一次升版時同樣在最外層多包一層即可）。
 - **draft vs. 已存檔資料**：`useLocalSnapshots` 內部維護 `draft`（當日編輯中的快照，未存檔前只存在於 React state）與 `financeData`（已持久化到 LocalStorage 的全部快照）。`isDirty` 用兩者的 JSON 字串比較判斷。使用者按下「更新儀表板」才會呼叫 `save()` 真正寫入 `persistFinanceData`；重新整理頁面會遺失未存檔的 draft（這是刻意行為，e2e 有覆蓋此案例）。
   - **未存檔離開提醒**：`hasUnsavedEdits` 與 `isDirty` 不同——它拿 `draft` 去比對 `baseline`（草稿最近一次由程式載入時的內容），所以「系統帶入、使用者沒動過」的今日草稿雖然 `isDirty`，卻不算未存檔編輯。只有 `hasUnsavedEdits` 為 true 時才註冊 `beforeunload`。凡是以程式取代草稿的地方都要走 `loadDraft()`（同時重設 `baseline`），不可直接 `setDraft`。
   - **寫入失敗**：`persistFinanceData` 回傳 `boolean`、不拋例外；`save`／`deleteSnapshot`／`importBackup` 寫入失敗時回 `{ ok: false, reason }` 且不更新任何 state（草稿維持未存檔，可重試）。`loadFinanceData`／`loadLastBackupAt`／`recordBackupNow` 同樣吞掉 LocalStorage 例外。

@@ -34,8 +34,14 @@ interface RawSnapshotV2 extends RawSnapshotV1 {
   usStockCurrency: "USD" | "TWD";
 }
 
+/** V9 以前的快照（尚無槓桿 ETF 欄位）。 */
+type RawSnapshotV9 = Omit<
+  Snapshot,
+  "twLeveragedValue" | "usLeveragedValue" | "usLeveragedMultiplier"
+>;
+
 /** V8 以前的快照（尚無 note）。 */
-type RawSnapshotV8 = Omit<Snapshot, "note">;
+type RawSnapshotV8 = Omit<RawSnapshotV9, "note">;
 
 /** V7 以前的快照（尚無 recurringInvestments）。 */
 type RawSnapshotV7 = Omit<RawSnapshotV8, "recurringInvestments">;
@@ -200,13 +206,32 @@ function migrateV7ToV8(raw: { schemaVersion: 7; snapshots: RawSnapshotV7[] }): {
  * V8（無快照備註）→ V9：每筆快照補上 note: ""（視為沒有備註），不臆測回填任何內容；
  * 備註只供顯示、不參與計算，所有計算結果與遷移前完全一致。
  */
-function migrateV8ToV9(raw: {
-  schemaVersion: 8;
-  snapshots: RawSnapshotV8[];
-}): FinanceData {
+function migrateV8ToV9(raw: { schemaVersion: 8; snapshots: RawSnapshotV8[] }): {
+  schemaVersion: 9;
+  snapshots: RawSnapshotV9[];
+} {
   return {
     schemaVersion: 9,
     snapshots: raw.snapshots.map((s) => ({ ...s, note: "" })),
+  };
+}
+
+/**
+ * V9（無槓桿 ETF 欄位）→ V10：每筆快照補上 twLeveragedValue: 0、usLeveragedValue: 0、
+ * usLeveragedMultiplier: 2（視為沒有槓桿 ETF），不臆測回填任何數值；既有計算結果與遷移前完全一致。
+ */
+function migrateV9ToV10(raw: {
+  schemaVersion: 9;
+  snapshots: RawSnapshotV9[];
+}): FinanceData {
+  return {
+    schemaVersion: 10,
+    snapshots: raw.snapshots.map((s) => ({
+      ...s,
+      twLeveragedValue: 0,
+      usLeveragedValue: 0,
+      usLeveragedMultiplier: 2,
+    })),
   };
 }
 
@@ -215,6 +240,20 @@ function migrateFinanceData(parsed: {
   schemaVersion: unknown;
   snapshots: unknown[];
 }): FinanceData | null {
+  if (parsed.schemaVersion === 9) {
+    return migrateV9ToV10(
+      parsed as { schemaVersion: 9; snapshots: RawSnapshotV9[] }
+    );
+  }
+  const v9 = migrateToV9(parsed);
+  return v9 ? migrateV9ToV10(v9) : null;
+}
+
+/** V1～V8 一路轉到 V9；版本無法識別時回傳 null。 */
+function migrateToV9(parsed: {
+  schemaVersion: unknown;
+  snapshots: unknown[];
+}): { schemaVersion: 9; snapshots: RawSnapshotV9[] } | null {
   if (parsed.schemaVersion === 1) {
     const v2 = migrateV1ToV2(
       parsed as { schemaVersion: 1; snapshots: RawSnapshotV1[] }

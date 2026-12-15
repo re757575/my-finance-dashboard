@@ -6,8 +6,10 @@ import type {
   DebtRatioStatus,
   DebtServiceRatioStatus,
   EmergencyFundStatus,
+  ExposureRatioStatus,
   GoalEtaStatus,
   IncomeSource,
+  LeveragedMultiplier,
   PledgeMaintenanceStatus,
   RecurringInvestment,
   RepaymentMethod,
@@ -191,6 +193,45 @@ export function calculateTotalStockValue(
       : toSafeNumber(usStockValue) * toSafeNumber(exchangeRate);
   return toSafeNumber(twStockValue) + usValueInTwd;
 }
+
+/** 台股槓桿 ETF 固定 2 倍（PRD 5.12 節）。 */
+export const TW_LEVERAGED_MULTIPLIER = 2;
+
+/** 美股槓桿 ETF 倍數：只接受 2 或 3，其他值（含缺漏）一律視為 2（PRD 第 6 節）。 */
+export function normalizeLeveragedMultiplier(
+  value: unknown
+): LeveragedMultiplier {
+  return value === 3 ? 3 : 2;
+}
+
+/** 「其中槓桿 ETF 市值」以所屬市場的市值為上限，且不為負數（PRD 5.12 節）。 */
+export function capLeveragedValue(
+  leveragedValue: unknown,
+  marketValue: unknown
+): number {
+  return Math.max(
+    0,
+    Math.min(toSafeNumber(leveragedValue), toSafeNumber(marketValue))
+  );
+}
+
+/** 曝險比率分級（PRD 5.12 節）：邊界值歸入較低的一級（如恰為 100% 仍是「未使用槓桿」）。 */
+export function calculateExposureRatioStatus(
+  ratio: number
+): ExposureRatioStatus {
+  if (ratio <= 100) return "unleveraged";
+  if (ratio <= 150) return "moderate";
+  if (ratio <= 200) return "elevated";
+  return "high";
+}
+
+export const EXPOSURE_RATIO_STATUS_LABEL: Record<ExposureRatioStatus, string> =
+  {
+    unleveraged: "未使用槓桿",
+    moderate: "適度槓桿",
+    elevated: "槓桿偏高",
+    high: "高槓桿",
+  };
 
 export function calculateDebtRatioStatus(ratio: number): DebtRatioStatus {
   if (ratio === 0) return "debt-free";
@@ -545,8 +586,48 @@ export const STRESS_TEST_DROPS = [10, 20, 30] as const;
 /** 自訂跌幅的上限（%）：股票最多跌到 0（PRD 5.9 節「跌幅範圍」）。 */
 export const STRESS_TEST_MAX_DROP = 100;
 
+type MetricsInput = Parameters<typeof calculateMetrics>[0];
+
 /**
- * 股票壓力測試（PRD 5.9 節）：假設台股與美股市值同步下跌 dropPercent%，質押負債的質押股票市值同步下跌；
+ * 一個市場的股票市值下跌 drop（0–1）後的市值：一般部位跌 drop，槓桿 ETF 部位跌「倍數 × drop」、最多跌到 0
+ * （PRD 5.9 節）。leveraged 已依 capLeveragedValue 夾在 0 與市值之間。
+ */
+function marketValueAfterDrop(
+  marketValue: number,
+  leveraged: number,
+  multiplier: number,
+  drop: number
+): { value: number; leveraged: number } {
+  const leveragedAfter = leveraged * Math.max(0, 1 - multiplier * drop);
+  return {
+    value: (marketValue - leveraged) * (1 - drop) + leveragedAfter,
+    leveraged: leveragedAfter,
+  };
+}
+
+/**
+ * 股票市值依下跌方式拆成數個部位（台幣）：每個部位在跌幅 d 時剩下 value × max(0, 1 − multiplier × d)。
+ * 一般部位 multiplier 為 1；沒有槓桿 ETF 時只有一般部位（PRD 5.9a 節）。
+ */
+function stockDropParts(
+  snapshot: MetricsInput
+): { value: number; multiplier: number }[] {
+  const metrics = calculateMetrics(snapshot);
+  const leveragedInTwd =
+    metrics.twLeveragedValue + metrics.usLeveragedValueInTwd;
+  return [
+    { value: metrics.totalStockValue - leveragedInTwd, multiplier: 1 },
+    { value: metrics.twLeveragedValue, multiplier: TW_LEVERAGED_MULTIPLIER },
+    {
+      value: metrics.usLeveragedValueInTwd,
+      multiplier: metrics.usLeveragedMultiplier,
+    },
+  ].filter((part) => part.value > 0);
+}
+
+/**
+ * 股票壓力測試（PRD 5.9 節）：假設台股與美股市值同步下跌 dropPercent%，其中的槓桿 ETF 部位依倍數放大跌幅
+ * （最多跌到 0），質押負債的質押股票市值同步下跌 dropPercent%；
  * 現金、不動產、負債本金與匯率不變，其餘沿用 calculateMetrics 重新計算。純即時試算，不寫入任何資料。
  * dropPercent 一律夾在 0–STRESS_TEST_MAX_DROP 之間（非數字視為 0），自訂跌幅不會讓股票市值變成負數。
  * netWorthChangeRate 以現況淨資產的絕對值為分母，現況淨資產為 0 時為 null。
@@ -566,10 +647,24 @@ export function calculateStressScenario(
   );
   const factor = 1 - drop / 100;
   const before = calculateMetrics(snapshot);
+  const tw = marketValueAfterDrop(
+    toSafeNumber(snapshot.twStockValue),
+    capLeveragedValue(snapshot.twLeveragedValue, snapshot.twStockValue),
+    TW_LEVERAGED_MULTIPLIER,
+    drop / 100
+  );
+  const us = marketValueAfterDrop(
+    toSafeNumber(snapshot.usStockValue),
+    capLeveragedValue(snapshot.usLeveragedValue, snapshot.usStockValue),
+    before.usLeveragedMultiplier,
+    drop / 100
+  );
   const after = calculateMetrics({
     ...snapshot,
-    twStockValue: toSafeNumber(snapshot.twStockValue) * factor,
-    usStockValue: toSafeNumber(snapshot.usStockValue) * factor,
+    twStockValue: tw.value,
+    twLeveragedValue: tw.leveraged,
+    usStockValue: us.value,
+    usLeveragedValue: us.leveraged,
     debts: snapshot.debts.map((debt) =>
       debt.category === "質押"
         ? {
@@ -619,21 +714,46 @@ const STRESS_BREAKPOINT_STATUS_ORDER: Record<StressBreakpointStatus, number> = {
 /**
  * 股票要蒸發掉 buffer 這麼多市值才會碰到某條線：buffer ≤ 0 已觸及；
  * buffer 超過全部股票市值（或根本沒有股票）就算跌到 0 也碰不到。不會回傳 NaN／Infinity。
+ *
+ * 跌幅 d 時的損失 loss(d) = Σ value × min(1, multiplier × d)，連續、遞增，只在槓桿 ETF 跌到 0 的位置
+ * （d = 1 ÷ multiplier）轉折；逐段解線性方程 loss(d) = buffer，取最小的解（PRD 5.9a 節）。
+ * 沒有槓桿 ETF 時只有一段，解為 buffer ÷ 股票市值，與 V2.28 之前相同。
  */
 function solveStressBreakpoint(
   key: StressBreakpointKey,
   buffer: number,
-  totalStockValue: number
+  parts: { value: number; multiplier: number }[]
 ): StressBreakpoint {
+  const totalStockValue = parts.reduce((sum, part) => sum + part.value, 0);
   if (buffer <= 0) return { key, status: "reached", dropPercent: null };
   if (totalStockValue <= 0 || buffer > totalStockValue) {
     return { key, status: "unreachable", dropPercent: null };
   }
-  return {
-    key,
-    status: "drop",
-    dropPercent: Math.min((buffer / totalStockValue) * 100, 100),
-  };
+  const lossAt = (d: number) =>
+    parts.reduce(
+      (sum, part) => sum + part.value * Math.min(1, part.multiplier * d),
+      0
+    );
+  const kinks = [...new Set(parts.map((part) => 1 / part.multiplier))].sort(
+    (a, b) => a - b
+  );
+  let start = 0;
+  for (const end of kinks) {
+    if (lossAt(end) >= buffer) {
+      const slope = parts
+        .filter((part) => part.multiplier * start < 1)
+        .reduce((sum, part) => sum + part.value * part.multiplier, 0);
+      const d = start + (buffer - lossAt(start)) / slope;
+      return {
+        key,
+        status: "drop",
+        dropPercent: Math.min(Math.max(d, 0) * 100, 100),
+      };
+    }
+    start = end;
+  }
+  // 浮點誤差導致 loss(1) 略小於 buffer 時，視為跌到 0 剛好碰到
+  return { key, status: "drop", dropPercent: 100 };
 }
 
 /**
@@ -648,7 +768,8 @@ export function calculateStressBreakpoints(
   snapshot: Parameters<typeof calculateMetrics>[0]
 ): StressBreakpoint[] {
   const metrics = calculateMetrics(snapshot);
-  const { totalAssets, totalLiabilities, totalStockValue } = metrics;
+  const { totalAssets, totalLiabilities } = metrics;
+  const parts = stockDropParts(snapshot);
   const breakpoints: StressBreakpoint[] = [];
 
   if (
@@ -670,18 +791,18 @@ export function calculateStressBreakpoints(
       solveStressBreakpoint(
         "debt-ratio-elevated",
         totalAssets - (totalLiabilities * 100) / elevated,
-        totalStockValue
+        parts
       ),
       solveStressBreakpoint(
         "debt-ratio-high-risk",
         totalAssets - (totalLiabilities * 100) / highRisk,
-        totalStockValue
+        parts
       )
     );
   }
 
   breakpoints.push(
-    solveStressBreakpoint("net-worth-zero", metrics.netWorth, totalStockValue)
+    solveStressBreakpoint("net-worth-zero", metrics.netWorth, parts)
   );
 
   // Array.prototype.sort 為穩定排序：狀態與跌幅都相同時維持上面的列出順序
@@ -707,7 +828,14 @@ export function calculateMetrics(
     | "monthlyExpense"
     | "recurringInvestments"
     | "targetNetWorth"
-  >
+  > &
+    // 槓桿 ETF 欄位缺漏時視為沒有槓桿 ETF（0、0、2 倍）
+    Partial<
+      Pick<
+        Snapshot,
+        "twLeveragedValue" | "usLeveragedValue" | "usLeveragedMultiplier"
+      >
+    >
 ): CalculatedMetrics {
   const totalCash = sumCashSources(snapshot.cashSources);
   // 不可動用現金（如期貨保證金）仍計入總資產，但不算可動用現金（PRD 第 5 節）
@@ -776,6 +904,30 @@ export function calculateMetrics(
   // 4% 提領法則的本金必須可提領，自住不動產不算，因此另算不含不動產與房貸的進度（PRD 5.7 節）
   const investableNetWorth = financialAssets - financialLiabilities;
   const pledge = calculatePledgeMaintenance(snapshot.debts);
+  // 曝險比率：槓桿 ETF 已含在股票市值裡，只加上倍數多出來的部分；分母為可投資淨資產（PRD 5.12 節）
+  const twLeveragedValue = capLeveragedValue(
+    snapshot.twLeveragedValue,
+    snapshot.twStockValue
+  );
+  const usLeveragedValue = capLeveragedValue(
+    snapshot.usLeveragedValue,
+    snapshot.usStockValue
+  );
+  const usLeveragedValueInTwd =
+    snapshot.usStockCurrency === "TWD"
+      ? usLeveragedValue
+      : usLeveragedValue * toSafeNumber(snapshot.exchangeRate);
+  const usLeveragedMultiplier = normalizeLeveragedMultiplier(
+    snapshot.usLeveragedMultiplier
+  );
+  const leveragedExtraExposure =
+    twLeveragedValue * (TW_LEVERAGED_MULTIPLIER - 1) +
+    usLeveragedValueInTwd * (usLeveragedMultiplier - 1);
+  const stockExposure = totalStockValue + leveragedExtraExposure;
+  const exposureRatio =
+    totalStockValue > 0 && investableNetWorth > 0
+      ? (stockExposure / investableNetWorth) * 100
+      : null;
 
   return {
     totalCash,
@@ -828,5 +980,15 @@ export function calculateMetrics(
     pledgeMaintenanceRatio: pledge.ratio,
     pledgeMaintenanceStatus: pledge.status,
     pledgeDropToMarginCall: pledge.dropToMarginCall,
+    twLeveragedValue,
+    usLeveragedValueInTwd,
+    usLeveragedMultiplier,
+    leveragedExtraExposure,
+    stockExposure,
+    exposureRatio,
+    exposureRatioStatus:
+      exposureRatio === null
+        ? null
+        : calculateExposureRatioStatus(exposureRatio),
   };
 }

@@ -1147,3 +1147,96 @@ describe("提示詞：每月定期定額（PRD 4.2、5.3a 節）", () => {
     expect(buildAssetRebalancingPrompt(params)).not.toContain("定期定額");
   });
 });
+
+describe("提示詞：曝險比率與槓桿 ETF（PRD 4.2、5.12 節）", () => {
+  const debt = (category: "質押" | "信貸", principal: number) => ({
+    id: category,
+    name: category,
+    category,
+    principal,
+    annualRate: 0,
+    remainingMonths: 12,
+    repaymentMethod: "interestOnly" as const,
+    collateralValue: 0,
+  });
+  // #73：曝險 2,000,000 ÷ 可投資淨資產 1,000,000 = 200%
+  const draft = baseSnapshot({
+    cashSources: [
+      { id: "c1", name: "現金", amount: 200000, restricted: false },
+    ],
+    twStockValue: 1500000,
+    twLeveragedValue: 500000,
+    debts: [debt("質押", 400000), debt("信貸", 300000)],
+  });
+  const params = {
+    currentDate: "2026-12-15",
+    draft,
+    metrics: calculateMetrics(draft),
+    recentSnapshots: [],
+  };
+
+  // PRD 第 9 節 #73q
+  it.each([
+    ["財務健康檢查", buildFinancePrompt],
+    ["投資方向評估", buildInvestmentDirectionPrompt],
+  ])("%s含曝險比率與台股槓桿 ETF 註記", (_, build) => {
+    const prompt = build(params);
+
+    expect(prompt).toContain(
+      "- 曝險比率：200.0%（槓桿偏高；股票曝險 $2,000,000（含槓桿 ETF 額外曝險 $500,000） ÷ 可投資淨資產 $1,000,000，不含不動產與房貸）"
+    );
+    expect(prompt).toContain(
+      "- 台股市值：$1,500,000（其中槓桿 ETF $500,000（2 倍））"
+    );
+  });
+
+  it("美股槓桿 ETF 註明倍數", () => {
+    const usDraft = baseSnapshot({
+      usStockValue: 10000,
+      usLeveragedValue: 4000,
+      usLeveragedMultiplier: 3,
+      exchangeRate: 30,
+    });
+    const prompt = buildFinancePrompt({
+      ...params,
+      draft: usDraft,
+      metrics: calculateMetrics(usDraft),
+    });
+
+    expect(prompt).toContain(
+      "- 美股市值：$10,000（計價幣別：USD，匯率：30；其中槓桿 ETF $4,000（3 倍））"
+    );
+  });
+
+  it("可投資淨資產 ≤ 0 時寫明無法計算", () => {
+    const negative = baseSnapshot({
+      twStockValue: 100000,
+      debts: [debt("信貸", 200000)],
+    });
+    const prompt = buildFinancePrompt({
+      ...params,
+      draft: negative,
+      metrics: calculateMetrics(negative),
+    });
+
+    expect(prompt).toContain(
+      "- 曝險比率：無法計算（可投資淨資產 -$100,000 ≤ 0；股票曝險 $100,000）"
+    );
+  });
+
+  it("沒有股票時不列曝險比率；沒有槓桿 ETF 時股票明細不加註記", () => {
+    const noStock = baseSnapshot({
+      cashSources: [
+        { id: "c1", name: "現金", amount: 100000, restricted: false },
+      ],
+    });
+    const prompt = buildFinancePrompt({
+      ...params,
+      draft: noStock,
+      metrics: calculateMetrics(noStock),
+    });
+
+    expect(prompt).not.toContain("曝險比率");
+    expect(prompt).not.toContain("其中槓桿 ETF");
+  });
+});

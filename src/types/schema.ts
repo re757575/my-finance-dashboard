@@ -1,4 +1,4 @@
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 export interface CashSource {
   id: string;
@@ -13,6 +13,9 @@ export interface CashSource {
 
 /** 美股市值的計價幣別：USD 需乘上匯率換算成台幣，TWD 則直接採用使用者輸入的台幣等值金額。 */
 export type StockCurrency = "TWD" | "USD";
+
+/** 美股槓桿 ETF 的倍數；台股槓桿 ETF 固定 2 倍（PRD 4.2、5.12 節）。 */
+export type LeveragedMultiplier = 2 | 3;
 
 /** 負債類別：純分類標籤，不直接決定攤還方式（見 repaymentMethod 與 DEFAULT_REPAYMENT_METHOD_BY_CATEGORY）。 */
 export type DebtCategory = "信貸" | "質押" | "房貸" | "其他";
@@ -56,6 +59,15 @@ export interface Snapshot {
   usStockValue: number;
   usStockCurrency: StockCurrency;
   exchangeRate: number;
+  /**
+   * 台股市值中屬於 2 倍槓桿 ETF 的部分（新台幣），已包含在 twStockValue 內。
+   * 只用於曝險比率與壓力測試，不影響總資產與淨資產（PRD 5.9、5.12 節）。
+   */
+  twLeveragedValue: number;
+  /** 美股市值中屬於槓桿 ETF 的部分，已包含在 usStockValue 內，計價幣別沿用 usStockCurrency。 */
+  usLeveragedValue: number;
+  /** 美股槓桿 ETF 的倍數（2 或 3），所有美股槓桿 ETF 共用。 */
+  usLeveragedMultiplier: LeveragedMultiplier;
   /** 不動產市值（新台幣），計入總資產與淨資產，但不計入金融資產（PRD 4.2、5 節）。 */
   realEstateValue: number;
   debts: Debt[];
@@ -110,6 +122,10 @@ export type GoalEtaStatus =
  */
 export type PledgeMaintenanceStatus =
   "none" | "unset" | "safe" | "watch" | "warning" | "margin-call";
+
+/** 曝險比率健康度（PRD 5.12 節），門檻 100%／150%／200%。 */
+export type ExposureRatioStatus =
+  "unleveraged" | "moderate" | "elevated" | "high";
 
 export interface CalculatedMetrics {
   totalCash: number;
@@ -183,6 +199,18 @@ export interface CalculatedMetrics {
   pledgeMaintenanceStatus: PledgeMaintenanceStatus;
   /** 擔保品再下跌多少 % 會觸及追繳線；維持率 null 或已低於追繳線時為 null（PRD 5.8 節）。 */
   pledgeDropToMarginCall: number | null;
+  /** 台股槓桿 ETF 市值，以台股市值為上限（PRD 5.12 節）。 */
+  twLeveragedValue: number;
+  /** 美股槓桿 ETF 市值換算台幣後的金額，以美股市值為上限（PRD 5.12 節）。 */
+  usLeveragedValueInTwd: number;
+  usLeveragedMultiplier: LeveragedMultiplier;
+  /** 槓桿 ETF 多出來的曝險 = 台股槓桿 × (2 − 1) + 美股槓桿（台幣）× (倍數 − 1)（PRD 5.12 節）。 */
+  leveragedExtraExposure: number;
+  /** 股票曝險金額 = 股票市值合計 + 槓桿 ETF 多出來的曝險（PRD 5.12 節）。 */
+  stockExposure: number;
+  /** 曝險比率 = 股票曝險金額 ÷ 可投資淨資產 × 100；沒有股票或可投資淨資產 ≤ 0 時為 null（PRD 5.12 節）。 */
+  exposureRatio: number | null;
+  exposureRatioStatus: ExposureRatioStatus | null;
 }
 
 export function createEmptySnapshot(date: string): Snapshot {
@@ -194,6 +222,9 @@ export function createEmptySnapshot(date: string): Snapshot {
     usStockValue: 0,
     usStockCurrency: "USD",
     exchangeRate: 0,
+    twLeveragedValue: 0,
+    usLeveragedValue: 0,
+    usLeveragedMultiplier: 2,
     realEstateValue: 0,
     debts: [],
     incomeSources: [],

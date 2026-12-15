@@ -28,7 +28,7 @@ const RANGE_OPTIONS: { value: TrendRange; label: string }[] = [
   { value: "all", label: "全部" },
 ];
 
-/** 趨勢圖分組分頁（PRD 4.2「趨勢圖分組分頁」）：八張圖表分成三組，一次只顯示一組。 */
+/** 趨勢圖分組分頁（PRD 4.2「趨勢圖分組分頁」）：九張圖表分成三組，一次只顯示一組。 */
 const TREND_TABS = [
   { value: "assets", label: "資產" },
   { value: "liabilities", label: "負債" },
@@ -39,8 +39,8 @@ const TREND_TABS = [
 const CHART_GRID_CLASS_NAME = "grid grid-cols-1 gap-3 md:grid-cols-3";
 
 /**
- * 歷史趨勢圖區：八張獨立卡片分成三個分頁——資產（淨資產／現金／股票）、負債（負債比／資產負債對比／每月應還款）、
- * 配置與儲蓄（資產配置／儲蓄率），避免一次攤開八張卡片。現金、股票趨勢排在淨資產旁，方便對照淨資產變化是
+ * 歷史趨勢圖區：九張獨立卡片分成三個分頁——資產（淨資產／現金／股票）、負債（負債比／資產負債對比／每月應還款／
+ * 曝險比率）、配置與儲蓄（資產配置／儲蓄率），避免一次攤開九張卡片。現金、股票趨勢排在淨資產旁，方便對照淨資產變化是
  * 現金減少還是轉為股票（PRD 4.2、6 節）。
  */
 export function TrendSection({
@@ -76,6 +76,14 @@ export function TrendSection({
       twStockRatio: p.twStockRatio,
       usStockRatio: p.usStockRatio,
     }));
+
+  // 曝險比率趨勢只納入可計算的快照：沒有股票或可投資淨資產 ≤ 0 時為 null，不畫成 0%，
+  // 避免被誤讀成「沒有曝險」（PRD 4.2「曝險比率趨勢圖」）
+  const exposurePoints = points.flatMap((p) =>
+    p.exposureRatio === null
+      ? []
+      : [{ date: p.date, note: p.note, value: p.exposureRatio }]
+  );
 
   return (
     <section className="space-y-3">
@@ -182,6 +190,12 @@ export function TrendSection({
             formatValue={formatCurrency}
             colorClassName="text-orange-500"
             showDelta
+          />
+          <TrendLineChart
+            title="曝險比率趨勢"
+            points={exposurePoints}
+            formatValue={formatPercent}
+            colorClassName="text-fuchsia-500"
           />
         </TabsContent>
         <TabsContent value="allocation" className={CHART_GRID_CLASS_NAME}>

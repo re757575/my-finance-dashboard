@@ -945,17 +945,17 @@ test("資產配置趨勢圖：點擊節點顯示各類占比，全螢幕顯示 0
   await expect(dialog.getByTestId("chart-tooltip")).toContainText("台股 50.0%");
 });
 
-// PRD 第 9 節 #50k、#58g：只有 1 筆快照時，三個分頁共八張趨勢卡片都是空狀態
-test("只有 1 筆快照時，八張趨勢卡片都顯示空狀態", async ({ page }) => {
+// PRD 第 9 節 #50k、#58g：只有 1 筆快照時，三個分頁共九張趨勢卡片都是空狀態
+test("只有 1 筆快照時，九張趨勢卡片都顯示空狀態", async ({ page }) => {
   await seedRichHistory(page, [3]);
 
   const emptyHint = page.getByText("持續使用滿 2 天即可查看趨勢");
   // 資產：淨資產、現金、股票
   await expect(emptyHint).toHaveCount(3);
-  // 負債：負債比、資產負債對比、每月應還款
+  // 負債：負債比、資產負債對比、每月應還款、曝險比率
   await selectTrendTab(page, "負債");
-  await expect(page.getByText("每月應還款趨勢")).toBeVisible();
-  await expect(emptyHint).toHaveCount(3);
+  await expect(page.getByText("曝險比率趨勢")).toBeVisible();
+  await expect(emptyHint).toHaveCount(4);
   // 配置與儲蓄：資產配置、儲蓄率
   await selectTrendTab(page, "配置與儲蓄");
   await expect(page.getByText("儲蓄率趨勢")).toBeVisible();

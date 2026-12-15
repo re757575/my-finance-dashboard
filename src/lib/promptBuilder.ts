@@ -4,10 +4,14 @@ import {
   DEBT_RATIO_STATUS_LABEL,
   DEBT_SERVICE_RATIO_STATUS_LABEL,
   EMERGENCY_FUND_STATUS_LABEL,
+  EXPOSURE_RATIO_STATUS_LABEL,
   hasSeparateFinancialDebtRatio,
+  normalizeLeveragedMultiplier,
   PLEDGE_MAINTENANCE_STATUS_LABEL,
   PLEDGE_MARGIN_CALL_RATIO,
   SAVINGS_RATE_STATUS_LABEL,
+  toSafeNumber,
+  TW_LEVERAGED_MULTIPLIER,
 } from "@/lib/calculations";
 import { formatCurrency, formatMonths, formatPercent } from "@/lib/format";
 import {
@@ -117,6 +121,32 @@ function formatRecurringInvestmentItems(
 }
 
 /** 資產配置一行摘要：可動用現金／（不可動用現金）／台股／美股，皆為占金融資產（現金＋股票）的比例。 */
+/**
+ * 曝險比率的一行摘要（PRD 5.12 節）；沒有股票時回傳 null（不列出），
+ * 可投資淨資產 ≤ 0 時寫明無法計算的原因。
+ */
+function formatExposureRatioLine(metrics: CalculatedMetrics): string | null {
+  if (metrics.totalStockValue <= 0) return null;
+  const exposure =
+    metrics.leveragedExtraExposure > 0
+      ? `股票曝險 ${formatCurrency(metrics.stockExposure)}（含槓桿 ETF 額外曝險 ${formatCurrency(metrics.leveragedExtraExposure)}）`
+      : `股票曝險 ${formatCurrency(metrics.stockExposure)}`;
+  if (metrics.exposureRatio === null || metrics.exposureRatioStatus === null) {
+    return `- 曝險比率：無法計算（可投資淨資產 ${formatCurrency(metrics.investableNetWorth)} ≤ 0；${exposure}）`;
+  }
+  return `- 曝險比率：${formatPercent(metrics.exposureRatio)}（${EXPOSURE_RATIO_STATUS_LABEL[metrics.exposureRatioStatus]}；${exposure} ÷ 可投資淨資產 ${formatCurrency(metrics.investableNetWorth)}，不含不動產與房貸）`;
+}
+
+/** 股票市值兩行（台股、美股），槓桿 ETF 市值 > 0 時註明「其中槓桿 ETF $X（N 倍）」（PRD 4.2 節）。 */
+function formatStockLines(draft: Snapshot): string[] {
+  const twLeveraged = toSafeNumber(draft.twLeveragedValue);
+  const usLeveraged = toSafeNumber(draft.usLeveragedValue);
+  return [
+    `- 台股市值：${formatCurrency(draft.twStockValue)}${twLeveraged > 0 ? `（其中槓桿 ETF ${formatCurrency(twLeveraged)}（${TW_LEVERAGED_MULTIPLIER} 倍））` : ""}`,
+    `- 美股市值：${formatCurrency(draft.usStockValue)}（計價幣別：${draft.usStockCurrency}，匯率：${draft.exchangeRate}${usLeveraged > 0 ? `；其中槓桿 ETF ${formatCurrency(usLeveraged)}（${normalizeLeveragedMultiplier(draft.usLeveragedMultiplier)} 倍）` : ""}）`,
+  ];
+}
+
 function formatAllocation(metrics: CalculatedMetrics): string {
   const restricted =
     metrics.restrictedCash !== 0
@@ -171,6 +201,8 @@ export function buildFinancePrompt({
   }
   const pledgeLine = formatPledgeMaintenanceLine(metrics);
   if (pledgeLine) lines.push(pledgeLine);
+  const exposureLine = formatExposureRatioLine(metrics);
+  if (exposureLine) lines.push(exposureLine);
   lines.push(
     `- 本月應還款總額：${formatCurrency(metrics.totalMonthlyDebtPayment)}`
   );
@@ -220,10 +252,7 @@ export function buildFinancePrompt({
   lines.push("");
 
   lines.push("### 股票資產", "");
-  lines.push(`- 台股市值：${formatCurrency(draft.twStockValue)}`);
-  lines.push(
-    `- 美股市值：${formatCurrency(draft.usStockValue)}（計價幣別：${draft.usStockCurrency}，匯率：${draft.exchangeRate}）`
-  );
+  lines.push(...formatStockLines(draft));
   lines.push("");
 
   lines.push("### 負債明細", "");
@@ -304,10 +333,7 @@ export function buildInvestmentDirectionPrompt({
   );
 
   lines.push(`## 目前資產配置（${currentDate}）`, "");
-  lines.push(`- 台股市值：${formatCurrency(draft.twStockValue)}`);
-  lines.push(
-    `- 美股市值：${formatCurrency(draft.usStockValue)}（計價幣別：${draft.usStockCurrency}，匯率：${draft.exchangeRate}）`
-  );
+  lines.push(...formatStockLines(draft));
   lines.push(`- 股票市值合計：${formatCurrency(metrics.totalStockValue)}`);
   lines.push(`- 資產配置：${formatAllocation(metrics)}`);
   lines.push(
@@ -328,6 +354,8 @@ export function buildInvestmentDirectionPrompt({
   }
   const investmentPledgeLine = formatPledgeMaintenanceLine(metrics);
   if (investmentPledgeLine) lines.push(investmentPledgeLine);
+  const investmentExposureLine = formatExposureRatioLine(metrics);
+  if (investmentExposureLine) lines.push(investmentExposureLine);
   if (metrics.totalRecurringInvestment > 0) {
     lines.push(
       `- 每月定期定額投入：${formatCurrency(metrics.totalRecurringInvestment)}（${formatRecurringInvestmentItems(draft.recurringInvestments)}）`

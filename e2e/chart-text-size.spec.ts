@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-/** 範例資料有 60 筆月底快照與目標淨資產 $30,000,000，八張趨勢圖皆有資料可畫。 */
+/** 範例資料有 60 筆月底快照與目標淨資產 $30,000,000，九張趨勢圖皆有資料可畫。 */
 async function loadDemo(page: Page) {
   await page.getByRole("button", { name: "載入範例資料" }).click();
   await expect(page.getByLabel("來源名稱").first()).toBeVisible();

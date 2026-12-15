@@ -4,12 +4,17 @@ import { dateDaysAgo, makeSnapshot, seedFinanceData } from "./helpers";
 // PRD 4.2「趨勢圖分組分頁」、第 7 節、第 9 節 #58a～#58j
 
 const ASSET_CHARTS = ["淨資產趨勢", "現金趨勢", "股票趨勢"];
-const LIABILITY_CHARTS = ["負債比趨勢", "資產負債對比", "每月應還款趨勢"];
+const LIABILITY_CHARTS = [
+  "負債比趨勢",
+  "資產負債對比",
+  "每月應還款趨勢",
+  "曝險比率趨勢",
+];
 const ALLOCATION_CHARTS = ["資產配置趨勢", "儲蓄率趨勢"];
 
 type TrendTabName = "資產" | "負債" | "配置與儲蓄";
 
-/** 直接寫入 LocalStorage：每筆快照都有現金、台股、負債與收支，八張趨勢圖皆有資料可畫。 */
+/** 直接寫入 LocalStorage：每筆快照都有現金、台股、負債與收支，九張趨勢圖皆有資料可畫。 */
 async function seedHistory(page: Page, daysAgo: number[]) {
   await seedFinanceData(
     page,
@@ -149,14 +154,14 @@ test("趨勢圖分頁：範圍下拉選單對每個分頁都有效，切換範�
   const range = page.getByLabel("趨勢圖範圍");
 
   await trendTab(page, "負債").click();
-  await expect(charts(page)).toHaveCount(3);
+  await expect(charts(page)).toHaveCount(4);
   for (const chart of await charts(page).all()) {
     await expect(chart).toHaveAccessibleName(/共 4 筆資料/);
   }
 
   await range.selectOption("7");
   await expect(trendTab(page, "負債")).toHaveAttribute("aria-selected", "true");
-  await expect(charts(page)).toHaveCount(3);
+  await expect(charts(page)).toHaveCount(4);
   for (const chart of await charts(page).all()) {
     await expect(chart).toHaveAccessibleName(/共 2 筆資料/);
   }

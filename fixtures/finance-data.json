@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "snapshots": [
     {
       "date": "2021-10-31",
@@ -40,6 +40,9 @@
       "usStockValue": 619277,
       "usStockCurrency": "TWD",
       "exchangeRate": 0,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10500000,
       "debts": [
         {
@@ -146,6 +149,9 @@
       "usStockValue": 564825,
       "usStockCurrency": "TWD",
       "exchangeRate": 0,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10538983,
       "debts": [
         {
@@ -252,6 +258,9 @@
       "usStockValue": 577070,
       "usStockCurrency": "TWD",
       "exchangeRate": 0,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10577966,
       "debts": [
         {
@@ -358,6 +367,9 @@
       "usStockValue": 571702,
       "usStockCurrency": "TWD",
       "exchangeRate": 0,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10616949,
       "debts": [
         {
@@ -464,6 +476,9 @@
       "usStockValue": 627636,
       "usStockCurrency": "TWD",
       "exchangeRate": 0,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10655932,
       "debts": [
         {
@@ -570,6 +585,9 @@
       "usStockValue": 618785,
       "usStockCurrency": "TWD",
       "exchangeRate": 0,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10694915,
       "debts": [
         {
@@ -676,6 +694,9 @@
       "usStockValue": 20324,
       "usStockCurrency": "USD",
       "exchangeRate": 30.29,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10733898,
       "debts": [
         {
@@ -782,6 +803,9 @@
       "usStockValue": 21598,
       "usStockCurrency": "USD",
       "exchangeRate": 31.07,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10772881,
       "debts": [
         {
@@ -888,6 +912,9 @@
       "usStockValue": 23085,
       "usStockCurrency": "USD",
       "exchangeRate": 30.99,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10811864,
       "debts": [
         {
@@ -994,6 +1021,9 @@
       "usStockValue": 22299,
       "usStockCurrency": "USD",
       "exchangeRate": 31.54,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10850847,
       "debts": [
         {
@@ -1100,6 +1130,9 @@
       "usStockValue": 22959,
       "usStockCurrency": "USD",
       "exchangeRate": 30.84,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10889831,
       "debts": [
         {
@@ -1206,6 +1239,9 @@
       "usStockValue": 23321,
       "usStockCurrency": "USD",
       "exchangeRate": 31.53,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10928814,
       "debts": [
         {
@@ -1312,6 +1348,9 @@
       "usStockValue": 24700,
       "usStockCurrency": "USD",
       "exchangeRate": 29.36,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 10967797,
       "debts": [
         {
@@ -1418,6 +1457,9 @@
       "usStockValue": 24716,
       "usStockCurrency": "USD",
       "exchangeRate": 29.84,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11006780,
       "debts": [
         {
@@ -1524,6 +1566,9 @@
       "usStockValue": 25224,
       "usStockCurrency": "USD",
       "exchangeRate": 29.61,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11045763,
       "debts": [
         {
@@ -1630,6 +1675,9 @@
       "usStockValue": 22237,
       "usStockCurrency": "USD",
       "exchangeRate": 29.55,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11084746,
       "debts": [
         {
@@ -1741,6 +1789,9 @@
       "usStockValue": 21795,
       "usStockCurrency": "USD",
       "exchangeRate": 30.02,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11123729,
       "debts": [
         {
@@ -1852,6 +1903,9 @@
       "usStockValue": 20886,
       "usStockCurrency": "USD",
       "exchangeRate": 30.53,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11162712,
       "debts": [
         {
@@ -1963,6 +2017,9 @@
       "usStockValue": 22831,
       "usStockCurrency": "USD",
       "exchangeRate": 30.24,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11201695,
       "debts": [
         {
@@ -2074,6 +2131,9 @@
       "usStockValue": 20310,
       "usStockCurrency": "USD",
       "exchangeRate": 31.1,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11240678,
       "debts": [
         {
@@ -2185,6 +2245,9 @@
       "usStockValue": 21657,
       "usStockCurrency": "USD",
       "exchangeRate": 31.4,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11279661,
       "debts": [
         {
@@ -2296,6 +2359,9 @@
       "usStockValue": 21184,
       "usStockCurrency": "USD",
       "exchangeRate": 31.4,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11318644,
       "debts": [
         {
@@ -2407,6 +2473,9 @@
       "usStockValue": 18837,
       "usStockCurrency": "USD",
       "exchangeRate": 31.27,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11357627,
       "debts": [
         {
@@ -2518,6 +2587,9 @@
       "usStockValue": 19207,
       "usStockCurrency": "USD",
       "exchangeRate": 31.54,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11396610,
       "debts": [
         {
@@ -2629,6 +2701,9 @@
       "usStockValue": 19333,
       "usStockCurrency": "USD",
       "exchangeRate": 29.31,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11435593,
       "debts": [
         {
@@ -2740,6 +2815,9 @@
       "usStockValue": 20065,
       "usStockCurrency": "USD",
       "exchangeRate": 29.81,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11474576,
       "debts": [
         {
@@ -2851,6 +2929,9 @@
       "usStockValue": 19618,
       "usStockCurrency": "USD",
       "exchangeRate": 30.19,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11513559,
       "debts": [
         {
@@ -2962,6 +3043,9 @@
       "usStockValue": 21513,
       "usStockCurrency": "USD",
       "exchangeRate": 29.95,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11552542,
       "debts": [
         {
@@ -3083,6 +3167,9 @@
       "usStockValue": 23201,
       "usStockCurrency": "USD",
       "exchangeRate": 30.29,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11591525,
       "debts": [
         {
@@ -3204,6 +3291,9 @@
       "usStockValue": 22112,
       "usStockCurrency": "USD",
       "exchangeRate": 30.89,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11630508,
       "debts": [
         {
@@ -3325,6 +3415,9 @@
       "usStockValue": 21894,
       "usStockCurrency": "USD",
       "exchangeRate": 30.26,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11669492,
       "debts": [
         {
@@ -3446,6 +3539,9 @@
       "usStockValue": 20171,
       "usStockCurrency": "USD",
       "exchangeRate": 30.86,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11708475,
       "debts": [
         {
@@ -3567,6 +3663,9 @@
       "usStockValue": 20759,
       "usStockCurrency": "USD",
       "exchangeRate": 30.52,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11747458,
       "debts": [
         {
@@ -3688,6 +3787,9 @@
       "usStockValue": 20580,
       "usStockCurrency": "USD",
       "exchangeRate": 31,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11786441,
       "debts": [
         {
@@ -3809,6 +3911,9 @@
       "usStockValue": 22388,
       "usStockCurrency": "USD",
       "exchangeRate": 31.71,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11825424,
       "debts": [
         {
@@ -3930,6 +4035,9 @@
       "usStockValue": 22049,
       "usStockCurrency": "USD",
       "exchangeRate": 31.94,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11864407,
       "debts": [
         {
@@ -4051,6 +4159,9 @@
       "usStockValue": 22827,
       "usStockCurrency": "USD",
       "exchangeRate": 29.31,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11903390,
       "debts": [
         {
@@ -4172,6 +4283,9 @@
       "usStockValue": 23393,
       "usStockCurrency": "USD",
       "exchangeRate": 29.75,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11942373,
       "debts": [
         {
@@ -4293,6 +4407,9 @@
       "usStockValue": 23811,
       "usStockCurrency": "USD",
       "exchangeRate": 30.27,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 11981356,
       "debts": [
         {
@@ -4414,6 +4531,9 @@
       "usStockValue": 25278,
       "usStockCurrency": "USD",
       "exchangeRate": 30.38,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12020339,
       "debts": [
         {
@@ -4535,6 +4655,9 @@
       "usStockValue": 25283,
       "usStockCurrency": "USD",
       "exchangeRate": 30.32,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12059322,
       "debts": [
         {
@@ -4656,6 +4779,9 @@
       "usStockValue": 25960,
       "usStockCurrency": "USD",
       "exchangeRate": 30.38,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12098305,
       "debts": [
         {
@@ -4777,6 +4903,9 @@
       "usStockValue": 24623,
       "usStockCurrency": "USD",
       "exchangeRate": 30.86,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12137288,
       "debts": [
         {
@@ -4898,6 +5027,9 @@
       "usStockValue": 24125,
       "usStockCurrency": "USD",
       "exchangeRate": 30.41,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12176271,
       "debts": [
         {
@@ -5019,6 +5151,9 @@
       "usStockValue": 23659,
       "usStockCurrency": "USD",
       "exchangeRate": 30.79,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12215254,
       "debts": [
         {
@@ -5140,6 +5275,9 @@
       "usStockValue": 23540,
       "usStockCurrency": "USD",
       "exchangeRate": 31.41,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12254237,
       "debts": [
         {
@@ -5261,6 +5399,9 @@
       "usStockValue": 22720,
       "usStockCurrency": "USD",
       "exchangeRate": 31.1,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12293220,
       "debts": [
         {
@@ -5382,6 +5523,9 @@
       "usStockValue": 22547,
       "usStockCurrency": "USD",
       "exchangeRate": 31.07,
+      "twLeveragedValue": 0,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12332203,
       "debts": [
         {
@@ -5503,6 +5647,9 @@
       "usStockValue": 22458,
       "usStockCurrency": "USD",
       "exchangeRate": 29.49,
+      "twLeveragedValue": 431000,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12371186,
       "debts": [
         {
@@ -5624,6 +5771,9 @@
       "usStockValue": 24256,
       "usStockCurrency": "USD",
       "exchangeRate": 29.55,
+      "twLeveragedValue": 439000,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12410169,
       "debts": [
         {
@@ -5745,6 +5895,9 @@
       "usStockValue": 26111,
       "usStockCurrency": "USD",
       "exchangeRate": 29.51,
+      "twLeveragedValue": 481000,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12449153,
       "debts": [
         {
@@ -5866,6 +6019,9 @@
       "usStockValue": 27581,
       "usStockCurrency": "USD",
       "exchangeRate": 30.42,
+      "twLeveragedValue": 497000,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12488136,
       "debts": [
         {
@@ -5987,6 +6143,9 @@
       "usStockValue": 26517,
       "usStockCurrency": "USD",
       "exchangeRate": 30.35,
+      "twLeveragedValue": 507000,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12527119,
       "debts": [
         {
@@ -6108,6 +6267,9 @@
       "usStockValue": 27644,
       "usStockCurrency": "USD",
       "exchangeRate": 30.52,
+      "twLeveragedValue": 511000,
+      "usLeveragedValue": 0,
+      "usLeveragedMultiplier": 2,
       "realEstateValue": 12566102,
       "debts": [
         {
@@ -6229,6 +6391,9 @@
       "usStockValue": 27076,
       "usStockCurrency": "USD",
       "exchangeRate": 30.68,
+      "twLeveragedValue": 489000,
+      "usLeveragedValue": 3000,
+      "usLeveragedMultiplier": 3,
       "realEstateValue": 12605085,
       "debts": [
         {
@@ -6350,6 +6515,9 @@
       "usStockValue": 28870,
       "usStockCurrency": "USD",
       "exchangeRate": 30.91,
+      "twLeveragedValue": 504000,
+      "usLeveragedValue": 3000,
+      "usLeveragedMultiplier": 3,
       "realEstateValue": 12644068,
       "debts": [
         {
@@ -6471,6 +6639,9 @@
       "usStockValue": 28779,
       "usStockCurrency": "USD",
       "exchangeRate": 30.99,
+      "twLeveragedValue": 509000,
+      "usLeveragedValue": 3000,
+      "usLeveragedMultiplier": 3,
       "realEstateValue": 12683051,
       "debts": [
         {
@@ -6592,6 +6763,9 @@
       "usStockValue": 30817,
       "usStockCurrency": "USD",
       "exchangeRate": 31.19,
+      "twLeveragedValue": 554000,
+      "usLeveragedValue": 3000,
+      "usLeveragedMultiplier": 3,
       "realEstateValue": 12722034,
       "debts": [
         {
@@ -6713,6 +6887,9 @@
       "usStockValue": 31198,
       "usStockCurrency": "USD",
       "exchangeRate": 31.13,
+      "twLeveragedValue": 587000,
+      "usLeveragedValue": 3000,
+      "usLeveragedMultiplier": 3,
       "realEstateValue": 12761017,
       "debts": [
         {
@@ -6834,6 +7011,9 @@
       "usStockValue": 31629,
       "usStockCurrency": "USD",
       "exchangeRate": 31.18,
+      "twLeveragedValue": 591000,
+      "usLeveragedValue": 3000,
+      "usLeveragedMultiplier": 3,
       "realEstateValue": 12800000,
       "debts": [
         {

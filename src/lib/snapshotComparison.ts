@@ -21,8 +21,19 @@ export interface SnapshotComparisonResult {
   summary: ComparisonRow[];
   /** 負債比（%）：delta 為百分點，不換算相對百分比（percent 一律為 null）。 */
   debtRatio: ComparisonRow;
-  /** 現金合計、台股、美股（台幣）、不動產；不動產在兩筆皆為 0 時不列。 */
+  /** 現金合計、台股、美股（台幣）、不動產；不動產在兩筆皆為 0 時不列。各列增減合計等於總資產的增減。 */
   assets: ComparisonRow[];
+  /**
+   * 台股／美股（台幣）中的槓桿 ETF 市值（PRD 5.10、5.12 節）：已含在台股／美股市值裡，
+   * 不屬於 assets（否則各列合計會重複計入）；兩筆皆為 0 時為 null（不列）。
+   */
+  twLeveraged: ComparisonRow | null;
+  usLeveraged: ComparisonRow | null;
+  /**
+   * 曝險比率（%，PRD 5.12 節）：delta 為百分點，percent 一律為 null。
+   * 任一筆無法計算（沒有股票或可投資淨資產 ≤ 0）時該方為 null，delta 為 0；兩筆皆沒有股票時為 null（不列）。
+   */
+  exposureRatio: ComparisonRow | null;
   /** 逐筆現金來源，以 id 對應。 */
   cashSources: ComparisonRow[];
   /** 逐筆負債剩餘本金，以 id 對應。 */
@@ -105,6 +116,9 @@ export function compareSnapshots(
       t.usStockValueInTwd
     ),
   ];
+  // 兩筆皆為 0 時不列（PRD 5.10 節「槓桿 ETF 市值」）
+  const unlessBothZero = (row: ComparisonRow) =>
+    row.base !== 0 || row.target !== 0 ? row : null;
   if (b.realEstateValue !== 0 || t.realEstateValue !== 0) {
     assets.push(
       buildRow(
@@ -115,6 +129,23 @@ export function compareSnapshots(
       )
     );
   }
+
+  const exposureComparable =
+    b.exposureRatio !== null && t.exposureRatio !== null;
+  const exposureRatio: ComparisonRow | null =
+    b.totalStockValue > 0 || t.totalStockValue > 0
+      ? {
+          ...buildRow(
+            "exposure-ratio",
+            "曝險比率",
+            b.exposureRatio,
+            t.exposureRatio
+          ),
+          // 缺少的一方不是 0%，而是無法計算，不可拿來相減
+          ...(!exposureComparable && { delta: 0 }),
+          percent: null,
+        }
+      : null;
 
   const isPledge = (debt: Debt) => debt.category === "質押";
   const pledgeRatioComparable =
@@ -138,6 +169,23 @@ export function compareSnapshots(
       percent: null,
     },
     assets,
+    twLeveraged: unlessBothZero(
+      buildRow(
+        "tw-leveraged",
+        "其中槓桿 ETF 市值",
+        b.twLeveragedValue,
+        t.twLeveragedValue
+      )
+    ),
+    usLeveraged: unlessBothZero(
+      buildRow(
+        "us-leveraged",
+        "其中槓桿 ETF 市值（台幣）",
+        b.usLeveragedValueInTwd,
+        t.usLeveragedValueInTwd
+      )
+    ),
+    exposureRatio,
     cashSources: compareItems(
       "cash-source",
       base.cashSources,

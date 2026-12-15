@@ -13,6 +13,7 @@ import { DebtRatioBar } from "@/components/DebtRatioBar";
 import { DebtServiceRatioCard } from "@/components/DebtServiceRatioCard";
 import { DemoDataBanner } from "@/components/DemoDataBanner";
 import { DemoDataOffer } from "@/components/DemoDataOffer";
+import { ExposureRatioCard } from "@/components/ExposureRatioCard";
 import { EmergencyFundCard } from "@/components/EmergencyFundCard";
 import { ExpenseInput } from "@/components/ExpenseInput";
 import { Footer } from "@/components/Footer";
@@ -216,6 +217,9 @@ function App() {
             usStockValue={draft.usStockValue}
             usStockCurrency={draft.usStockCurrency}
             exchangeRate={draft.exchangeRate}
+            twLeveragedValue={draft.twLeveragedValue}
+            usLeveragedValue={draft.usLeveragedValue}
+            usLeveragedMultiplier={draft.usLeveragedMultiplier}
             onChange={updateDraft}
           />
           <RealEstateInput
@@ -361,8 +365,8 @@ function App() {
         previous={previousSummary}
       />
       {/* 手機（360–639px）兩欄並排：第一張「負債比」內容較多、獨佔一列；其餘成對排列，落單的最後一張補滿整列。
-          桌面（≥ 1024px）三欄：「負債比」跨兩欄，八張卡剛好排滿三列；沒有質押卡時最後一張跨兩欄補滿 */}
-      <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-3 xs:max-sm:[&>*:first-child]:col-span-2 xs:max-sm:[&>*:last-child:nth-child(even)]:col-span-2 lg:[&>*:first-child]:col-span-2 lg:[&>*:last-child:nth-child(3n+1)]:col-span-2">
+          桌面（≥ 1024px）三欄：「負債比」跨兩欄，其餘每列三張；最後一列剩兩張時最後一張跨兩欄、只剩一張時跨三欄 */}
+      <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-3 xs:max-sm:[&>*:first-child]:col-span-2 xs:max-sm:[&>*:last-child:nth-child(even)]:col-span-2 lg:[&>*:first-child]:col-span-2 lg:[&>*:last-child:nth-child(3n+1)]:col-span-2 lg:[&>*:last-child:nth-child(3n)]:col-span-3">
         <DebtRatioBar
           ratio={metrics.debtRatio}
           status={metrics.debtRatioStatus}
@@ -411,6 +415,14 @@ function App() {
           totalIncome={metrics.totalIncome}
           principalRepayment={metrics.monthlyPrincipalRepayment}
           rateWithPrincipal={metrics.savingsRateWithPrincipal}
+        />
+        <ExposureRatioCard
+          ratio={metrics.exposureRatio}
+          status={metrics.exposureRatioStatus}
+          totalStockValue={metrics.totalStockValue}
+          leveragedExtraExposure={metrics.leveragedExtraExposure}
+          stockExposure={metrics.stockExposure}
+          investableNetWorth={metrics.investableNetWorth}
         />
         <PledgeMaintenanceCard
           ratio={metrics.pledgeMaintenanceRatio}
