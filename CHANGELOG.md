@@ -2,6 +2,12 @@
 
 本檔案由 [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) 依照 [Conventional Commits](https://www.conventionalcommits.org/) 規範的 commit 訊息自動產生，請勿手動編輯內容，執行 `npm run release` 即可更新。
 
+## [0.3.19](https://github.com/re757575/my-finance-dashboard/compare/v0.3.18...v0.3.19) (2026-12-15)
+
+### Features
+
+- **儀表板:** 新增曝險比率與台股／美股槓桿 ETF 市值 ([7eb370a](https://github.com/re757575/my-finance-dashboard/commit/7eb370a9c5ea80e51ee2df544c843bd050a0dbcd))
+
 ## [0.3.18](https://github.com/re757575/my-finance-dashboard/compare/v0.3.17...v0.3.18) (2026-11-12)
 
 ### Features
